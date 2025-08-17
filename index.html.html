@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Course Finder using Master Database</title>
+
+<!--
+© 2025 Ashwaq Aljohani. All Rights Reserved.
+This Course Finder page (HTML/JS/CSS) is proprietary to the owner above.
+Unauthorized copying, distribution, or modification is prohibited.
+-->
+
+<!-- SheetJS لقراءة Excel/CSV من المتصفح مباشرة -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<style>
+:root{
+--brand1:#05668D; --brand2:#028090; --brand3:#00A896;
+--ink:#1f2937; --ink2:#374151; --muted:#6b7280;
+--bg:#f7fafc; --card:#ffffff; --accent:#e5f4f7;
+--yes:#10b981; --no:#ef4444; --chip:#eef2f7; --border:#e5e7eb;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+header{background:linear-gradient(120deg,var(--brand1),var(--brand2));color:#fff;padding:28px 20px}
+.container{max-width:1200px;margin:0 auto;padding:0 16px}
+h1{margin:0;font-size:clamp(22px,5vw,32px);font-weight:800}
+.sub{opacity:.95;margin-top:6px;font-size:14px}
+.search-wrap{margin-top:18px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{border:none;padding:10px 14px;border-radius:12px;font-weight:700;cursor:pointer}
+.btn.upload{display:flex;align-items:center;gap:8px;background:#fff;color:var(--brand1);box-shadow:0 6px 18px rgba(0,0,0,.06)}
+.btn.upload svg{flex:0 0 18px}
+#fileName{color:#fff;opacity:.95;font-size:13px}
+.search{flex:1;display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 6px 18px rgba(0,0,0,.06)}
+.search input{flex:1;border:none;outline:none;font-size:16px}
+.pill{background:var(--chip);color:var(--ink2);border:none;border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
+.pill:disabled{opacity:.6;cursor:not-allowed}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+main{padding:18px 0 40px}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0 6px}
+.segmented{display:inline-flex;border:1px solid var(--border);border-radius:999px;overflow:hidden;background:#fff}
+.segmented button{border:none;background:#fff;padding:8px 12px;cursor:pointer;font-weight:600;color:var(--ink2)}
+.segmented button.active{background:var(--brand3);color:#fff}
+.meta{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:14px 0;flex-wrap:wrap}
+.count{color:var(--muted)}
+.deptCounts{background:#fff;border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;gap:10px;flex-wrap:wrap}
+.chipDept{background:#f3f4f6;border-radius:999px;padding:6px 10px;font-size:12px;color:var(--ink2);cursor:pointer;border:1px solid transparent}
+.chipDept.active{background:#e6f4f1;color:var(--brand1);border-color:#bfe7df}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:720px){.grid{grid-template-columns:1fr 1fr}}
+@media (min-width:1050px){.grid{grid-template-columns:1fr 1fr 1fr}}
+.card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 6px 18px rgba(0,0,0,.06);display:flex;flex-direction:column;gap:10px}
+.row-top{display:flex;align-items:flex-start;gap:10px;justify-content:space-between}
+.title{font-weight:700;font-size:16px;line-height:1.35}
+.badge{padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;background:var(--accent);color:var(--brand1);white-space:nowrap}
+.badge-yes{background:rgba(16,185,129,.1);color:var(--yes)}
+.badge-no{background:rgba(239,68,68,.1);color:var(--no)}
+/* الشريط الرمادي بالأيقونات تحت العنوان */
+.metaChips{display:flex;flex-wrap:wrap;gap:8px}
+.metaChip{
+display:inline-flex;align-items:center;gap:6px;
+background:#eef2f5;border:1px solid #e5e7eb;color:#374151;
+border-radius:999px;padding:6px 10px;font-size:12px
+}
+.metaChip svg{width:14px;height:14px;display:block}
+.metaChip.rating.bad{background:rgba(239,68,68,.08);border-color:#fecaca;color:#b91c1c}
+.metaChip.rating.good{background:rgba(16,185,129,.1);border-color:#a7f3d0;color:#065f46}
+.kv{display:flex;flex-wrap:wrap;gap:10px 14px;font-size:13px;color:var(--ink2)}
+.kv .k{color:var(--muted);margin-right:6px}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+.btn.secondary{background:#e6f4f1;color:var(--brand1)}
+.provider{color:var(--muted);font-size:13px}
+.empty{text-align:center;padding:30px 10px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+th,td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;font-size:13px;vertical-align:top}
+th{background:#f9fafb;color:#111827;font-weight:700}
+.tbl-actions{white-space:nowrap}
+
+/* Footer / IP */
+.site-footer{margin-top:24px;padding:14px 16px;color:#6b7280;font-size:12px;border-top:1px solid #e5e7eb;background:#ffffff;border-radius:12px}
+.site-footer .row{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.site-footer a{color:#028090;text-decoration:none}
+.site-footer a:hover{text-decoration:underline}
+
+@media print{
+header,.search-wrap,.actions,.meta,.toolbar{display:none}
+.grid{grid-template-columns:1fr 1fr;gap:10px}
+.card{break-inside:avoid;box-shadow:none;border:1px solid #e5e7eb}
+body{background:#fff}
+table{box-shadow:none;border:1px solid #e5e7eb}
+.site-footer{position:fixed;bottom:8mm;left:10mm;right:10mm;background:#fff;border:none;color:#4b5563}
+}
+
+/* Watermark */
+.ip-watermark{position:fixed;top:8mm;right:10mm;font-size:11px;color:#9ca3af;pointer-events:none}
+</style>
+</head>
+<body>
+<header>
+<div class="container">
+<h1>Course Finder using Master Database</h1>
+<div class="sub">Upload Excel (v4+), search, filter by accreditation, click a department to filter, and switch Cards/Table.</div>
+
+<div class="search-wrap">
+<button class="btn upload" id="uploadBtn" type="button" title="Upload Master DB">
+<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+<path d="M12 16V4M12 4l-4 4m4-4l4 4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M20 16v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3" stroke-linecap="round"/>
+</svg>
+Upload File
+</button>
+<input id="file" type="file" accept=".xlsx,.xls,.csv" style="display:none" />
+<span id="fileName">No file chosen</span>
+
+<div class="search">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+<path d="M21 21l-4.35-4.35" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/>
+<circle cx="10.5" cy="10.5" r="7" stroke="#6b7280" stroke-width="2" fill="none"/>
+</svg>
+<input id="q" placeholder="Search by provider, course, or department..." />
+<button class="pill" id="clearBtn" disabled>Clear</button>
+</div>
+
+<div class="actions">
+<button class="pill" id="selectAllBtn" disabled>Select All</button>
+<button class="pill" id="clearSelectionBtn" disabled>Clear Selection</button>
+<button class="pill" id="printBtn" disabled>Print Selected (PDF)</button>
+</div>
+</div>
+
+<div class="toolbar">
+<div class="segmented" id="accFilter">
+<button data-acc="all" class="active">All</button>
+<button data-acc="yes">Accredited</button>
+<button data-acc="no">Not Accredited</button>
+</div>
+<div class="segmented" id="viewToggle">
+<button data-view="cards" class="active">Cards</button>
+<button data-view="table">Table</button>
+</div>
+</div>
+</div>
+</header>
+
+<main class="container">
+<div class="meta">
+<div class="count"><span id="count">0</span> results • <span id="selCount">0</span> selected</div>
+<div class="selectbar" id="selectbar" style="display:none">
+<div><strong>Selected:</strong> <span id="selectedTitles">—</span></div>
+</div>
+</div>
+
+<!-- شرائح الأقسام (قابلة للضغط) -->
+<div id="deptCounts" class="deptCounts" style="display:none"></div>
+
+<div id="cardsView" class="grid"></div>
+<div id="tableView" style="display:none"></div>
+
+<div class="empty" id="empty" style="display:none">No results yet. Upload the Excel file and start typing to search.</div>
+</main>
+
+<!-- Footer -->
+<footer class="container site-footer">
+<div class="row">
+<div>© <span id="ipYear"></span> Ashwaq Aljohani. All rights reserved.</div>
+<div>Course Finder using Master Database — <a href="mailto:ashtheus2001@gmail.com" target="_blank" rel="noopener">Contact Owner</a></div>
+</div>
+</footer>
+<div class="ip-watermark">© Ashwaq Aljohani</div>
+
+<script>
+const $ = (q) => document.querySelector(q);
+const uploadBtn = $("#uploadBtn");
+const fileInput = $("#file");
+const fileName = $("#fileName");
+const cardsView = $("#cardsView");
+const tableView = $("#tableView");
+const empty = $("#empty");
+const deptCountsEl = $("#deptCounts");
+const countEl = $("#count");
+const selCountEl = $("#selCount");
+const selectedTitlesEl = $("#selectedTitles");
+const q = $("#q");
+const clearBtn = $("#clearBtn");
+const selectAllBtn = $("#selectAllBtn");
+const clearSelectionBtn = $("#clearSelectionBtn");
+const printBtn = $("#printBtn");
+const accFilter = $("#accFilter");
+const viewToggle = $("#viewToggle");
+
+let catalog = [];
+let filtered = [];
+let selected = new Set();
+let accMode = "all";
+let viewMode = "cards";
+let deptFilter = "All";
+
+uploadBtn.addEventListener("click", ()=> fileInput.click());
+document.getElementById("ipYear").textContent = new Date().getFullYear();
+
+// --- Currency helpers (USD + SAR) ---
+const SAR_PER_USD = 3.75; // تقديري ثابت
+function toNumberClean(s){ if(!s) return NaN; return Number(String(s).replace(/[^\d.]/g,'')); }
+function parseSarRange(raw){
+if(!raw) return null;
+const txt = String(raw).replace(/\s/g,'');
+const parts = txt.split(/[-–—]/);
+if(parts.length === 1){
+const a = toNumberClean(parts[0]);
+return isNaN(a) ? null : {min:a, max:a};
+}else{
+const a = toNumberClean(parts[0]);
+const b = toNumberClean(parts[1]);
+if(isNaN(a) && isNaN(b)) return null;
+if(isNaN(a)) return {min:b, max:b};
+if(isNaN(b)) return {min:a, max:a};
+return {min:Math.min(a,b), max:Math.max(a,b)};
+}
+}
+function fmtUSD(n){ try{ return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);}catch(_){ return `$${Math.round(n).toLocaleString('en-US')}`; } }
+function fmtSAR(n){ return `~SAR ${Math.round(n).toLocaleString('en-US')}`; }
+function formatCostUSDwithSAR(rawSar){
+const r = parseSarRange(rawSar);
+if(!r) return "—";
+const usdMin = r.min / SAR_PER_USD;
+const usdMax = r.max / SAR_PER_USD;
+return (r.min===r.max)
+? `${fmtUSD(usdMin)} (${fmtSAR(r.min)})`
+: `${fmtUSD(usdMin)}–${fmtUSD(usdMax)} (${fmtSAR(r.min)}–${fmtSAR(r.max)})`;
+}
+
+function norm(s){ return String(s??"").toLowerCase().trim(); }
+function parseDate(val){
+if(!val) return null;
+try{ const d=new Date(val); if(!isNaN(d)) return d; }catch(e){}
+if(typeof val==="number"){ const epoch=new Date(Date.UTC(1899,11,30)); return new Date(epoch.getTime()+val*86400000); }
+return null;
+}
+function fmtDate(d){ if(!d) return "—"; const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),dd=String(d.getDate()).padStart(2,"0"); return `${y}-${m}-${dd}`; }
+function computeEndDate(startVal,durationDays){ const s=parseDate(startVal), dur=Number(durationDays||0); if(!s||!dur||isNaN(dur)) return "—"; return fmtDate(new Date(s.getTime()+dur*86400000)); }
+function badgeAccredited(v){ const yes=/^(y|yes)/i.test(norm(v)); return `<span class="badge ${yes?"badge-yes":"badge-no"}">${yes?"Accredited":"Not Accredited"}</span>`; }
+function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m]));}
+function escapeAttr(s){return escapeHtml(s).replace(/"/g,"&quot;");}
+
+// SVG icons
+const icons = {
+vendor:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 10l9-7 9 7v7a2 2 0 0 1-2 2h-3v-5H8v5H5a2 2 0 0 1-2-2v-7z" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+type:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5" stroke-width="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.5" stroke-width="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke-width="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.5" stroke-width="1.8"/></svg>',
+category:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L3 13V3h10l7.59 7.59a2 2 0 0 1 0 2.82z" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+mode:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="14" rx="2" stroke-width="1.8"/><path d="M8 20h8" stroke-width="1.8" stroke-linecap="round"/></svg>',
+star:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>'
+};
+
+// الأقسام (شرائح قابلة للضغط)
+function updateDeptCounts(){
+const allDepts = [...new Set(catalog.map(c=>c["Primary Department"]||"—"))].sort();
+const map=new Map(); filtered.forEach(r=>{ const d=r["Primary Department"]||"—"; map.set(d,(map.get(d)||0)+1); });
+if(!allDepts.length){ deptCountsEl.style.display="none"; deptCountsEl.innerHTML=""; return; }
+deptCountsEl.innerHTML = allDepts.map(name=>{
+const cnt = map.get(name)||0;
+const active = deptFilter===name ? "active" : "";
+return `<span class="chipDept ${active}" data-dept="${escapeAttr(name)}">${escapeHtml(name)}: ${cnt}</span>`;
+}).join("");
+deptCountsEl.style.display="flex";
+}
+
+function renderCards(){
+cardsView.innerHTML="";
+if(!filtered.length){ empty.style.display="block"; countEl.textContent="0"; return; }
+empty.style.display="none"; countEl.textContent=filtered.length;
+const frag=document.createDocumentFragment();
+filtered.forEach(rec=>{
+const id=rec["Course ID"]||`${rec["Provider Name"]}-${rec["Course Title"]}`;
+const title=rec["Course Title"]||"—";
+const provider=rec["Provider Name"]||"—";
+const providerSite=rec["Provider Website"]||"";
+const ctype=rec["Course Type"]||"—";
+const dept=rec["Primary Department"]||"—";
+const subdept=rec["Sub-Department"]||"—";
+const mode=rec["Delivery Mode"]||"—";
+const language=rec["Language"]||"—";
+const region=rec["Region"]||"—";
+const duration=rec["Duration (days)"]||"—";
+const start=fmtDate(parseDate(rec["Start Date (if scheduled)"]));
+const end=computeEndDate(rec["Start Date (if scheduled)"],rec["Duration (days)"]);
+const ratingStr=rec["Rating (1-5)"]||"—";
+const ratingNum=parseFloat(ratingStr)||0;
+const ratingClass= ratingNum<3 ? "bad" : "good";
+const accredited=rec["Accredited (Y/N)"]||"No";
+const costDisplay = formatCostUSDwithSAR(rec["Cost Range (SAR)"]);
+
+const card=document.createElement("div");
+card.className="card";
+card.innerHTML=`
+<div class="row-top">
+<div class="title">${escapeHtml(title)}</div>
+${badgeAccredited(accredited)}
+</div>
+
+<!-- شريط الرمادي بالأيقونات -->
+<div class="metaChips">
+<span class="metaChip">${icons.vendor}<span>${escapeHtml(provider)}</span></span>
+<span class="metaChip">${icons.type}<span>${escapeHtml(ctype)}</span></span>
+<span class="metaChip">${icons.category}<span>${escapeHtml(subdept||dept)}</span></span>
+<span class="metaChip">${icons.mode}<span>${escapeHtml(mode)}</span></span>
+<span class="metaChip rating ${ratingClass}">${icons.star}<span>${escapeHtml(ratingStr)}</span></span>
+</div>
+
+<div class="kv">
+<div><span class="k">Cost:</span> ${escapeHtml(costDisplay)}</div>
+<div><span class="k">Region:</span> ${escapeHtml(region)}</div>
+<div><span class="k">Language:</span> ${escapeHtml(language)}</div>
+<div><span class="k">Start:</span> ${start}</div>
+<div><span class="k">End:</span> ${end}</div>
+<div><span class="k">Duration:</span> ${escapeHtml(duration)} days</div>
+</div>
+
+<div class="foot">
+<div class="checkbox">
+<input type="checkbox" data-id="${escapeAttr(id)}" ${selected.has(id)?"checked":""} />
+<label>Select</label>
+</div>
+<div>
+${providerSite?`<a class="btn secondary" href="${escapeAttr(providerSite)}" target="_blank" rel="noopener">Details</a>`:""}
+</div>
+</div>`;
+frag.appendChild(card);
+});
+cardsView.appendChild(frag);
+}
+
+function renderTable(){
+tableView.innerHTML="";
+if(!filtered.length){ empty.style.display="block"; countEl.textContent="0"; return; }
+empty.style.display="none"; countEl.textContent=filtered.length;
+
+const rows=filtered.map(r=>{
+const id=r["Course ID"]||`${r["Provider Name"]}-${r["Course Title"]}`;
+const start=fmtDate(parseDate(r["Start Date (if scheduled)"]));
+const end=computeEndDate(r["Start Date (if scheduled)"],r["Duration (days)"]);
+const accredited=/^(y|yes)/i.test(norm(r["Accredited (Y/N)"]))?"Yes":"No";
+const providerSite=r["Provider Website"]||"";
+const costDisplay = formatCostUSDwithSAR(r["Cost Range (SAR)"]);
+return `<tr>
+<td><input type="checkbox" data-id="${escapeAttr(id)}" ${selected.has(id)?"checked":""}></td>
+<td>${escapeHtml(r["Course ID"]||"")}</td>
+<td><strong>${escapeHtml(r["Course Title"]||"")}</strong><br/><span style="color:#6b7280">${escapeHtml(r["Provider Name"]||"")}</span></td>
+<td>${escapeHtml(r["Course Type"]||"")}</td>
+<td>${escapeHtml(r["Primary Department"]||"")}</td>
+<td>${escapeHtml(r["Sub-Department"]||"")}</td>
+<td>${escapeHtml(r["Delivery Mode"]||"")}</td>
+<td>${escapeHtml(r["Region"]||"")}</td>
+<td>${escapeHtml(r["Language"]||"")}</td>
+<td>${escapeHtml(costDisplay)}</td>
+<td>${accredited}</td>
+<td>${start}</td>
+<td>${end}</td>
+<td class="tbl-actions">${providerSite?`<a class="btn secondary" href="${escapeAttr(providerSite)}" target="_blank" rel="noopener">Details</a>`:""}</td>
+</tr>`;
+}).join("");
+
+tableView.innerHTML=`<div style="overflow:auto;border-radius:12px;">
+<table>
+<thead>
+<tr>
+<th>Select</th><th>ID</th><th>Course & Provider</th><th>Type</th><th>Department</th>
+<th>Category</th><th>Mode</th><th>Region</th><th>Language</th><th>Cost</th>
+<th>Accredited</th><th>Start</th><th>End</th><th>Actions</th>
+</tr>
+</thead>
+<tbody>${rows}</tbody>
+</table>
+</div>`;
+}
+
+function updateSelectionBar(){
+const titles=[]; filtered.forEach(r=>{ const id=r["Course ID"]||`${r["Provider Name"]}-${r["Course Title"]}`; if(selected.has(id)) titles.push(r["Course Title"]||id); });
+selectedTitlesEl.textContent=titles.length?titles.join(", "):"—";
+selCountEl.textContent=selected.size;
+document.querySelector("#selectbar").style.display=selected.size?"flex":"none";
+}
+function updateActionButtons(){ const hasResults=filtered.length>0, hasSelection=selected.size>0; clearBtn.disabled=!q.value; selectAllBtn.disabled=!hasResults; clearSelectionBtn.disabled=!hasSelection; printBtn.disabled=!hasSelection; }
+function applyAccFilter(list){ if(accMode==="all") return list; const wantYes=accMode==="yes"; return list.filter(r=>{ const isYes=/^(y|yes)/i.test(norm(r["Accredited (Y/N)"])); return wantYes?isYes:!isYes; }); }
+
+function applySearch(term){
+const t=norm(term); let base=[...catalog];
+if(t){
+base=base.filter(rec=>{
+const fields=[rec["Course Title"],rec["Provider Name"],rec["Course Type"],rec["Primary Department"],rec["Sub-Department"],rec["Language"],rec["Region"]].map(norm).join(" ");
+return fields.indexOf(t)!==-1;
+});
+}
+if(deptFilter!=="All"){ base = base.filter(r => (r["Primary Department"]||"—") === deptFilter); }
+base=applyAccFilter(base);
+base.sort((a,b)=>{
+const accA=/^(y|yes)/i.test(norm(a["Accredited (Y/N)"]));
+const accB=/^(y|yes)/i.test(norm(b["Accredited (Y/N)"]));
+if(accA!==accB) return accA?-1:1;
+const rA=parseFloat(a["Rating (1-5)"]||0), rB=parseFloat(b["Rating (1-5)"]||0);
+if(rA!==rB) return rB-rA;
+const tA=norm(a["Course Title"]), tB=norm(b["Course Title"]);
+return tA<tB?-1:tA>tB?1:0;
+});
+filtered=base;
+render();
+}
+
+function render(){
+updateDeptCounts();
+deptCountsEl.onclick = (e)=>{
+const chip = e.target.closest(".chipDept");
+if(!chip) return;
+const dept = chip.getAttribute("data-dept");
+deptFilter = (deptFilter===dept ? "All" : dept);
+applySearch(q.value);
+};
+if(viewMode==="cards"){ tableView.style.display="none"; cardsView.style.display="grid"; renderCards(); }
+else{ cardsView.style.display="none"; tableView.style.display="block"; renderTable(); }
+updateSelectionBar(); updateActionButtons();
+}
+
+fileInput.addEventListener("change", async (e)=>{
+const file=e.target.files[0]; if(!file) return;
+fileName.textContent=file.name;
+const isCsv=/\.csv$/i.test(file.name);
+const data=await file.arrayBuffer();
+const wb=XLSX.read(data,{type:"array"});
+const ws=!isCsv ? (wb.Sheets["Course_Catalog"]||wb.Sheets[wb.SheetNames[0]]) : wb.Sheets[wb.SheetNames[0]];
+const rows=XLSX.utils.sheet_to_json(ws,{defval:""});
+catalog=rows; filtered=[...catalog]; selected.clear(); deptFilter="All";
+applySearch(q.value); q.disabled=false;
+});
+
+q.addEventListener("input",e=>{ applySearch(e.target.value); });
+clearBtn.addEventListener("click",()=>{ q.value=""; applySearch(""); });
+
+document.addEventListener("change",(e)=>{
+if(e.target && e.target.matches('input[type="checkbox"][data-id]')){
+const id=e.target.getAttribute("data-id");
+if(e.target.checked) selected.add(id); else selected.delete(id);
+updateSelectionBar(); updateActionButtons();
+}
+});
+
+selectAllBtn.addEventListener("click",()=>{
+filtered.forEach(rec=>{ const id=rec["Course ID"]||`${rec["Provider Name"]}-${rec["Course Title"]}`; selected.add(id); });
+document.querySelectorAll('input[type="checkbox"][data-id]').forEach(cb=>cb.checked=true);
+updateSelectionBar(); updateActionButtons();
+});
+clearSelectionBtn.addEventListener("click",()=>{
+selected.clear();
+document.querySelectorAll('input[type="checkbox"][data-id]').forEach(cb=>cb.checked=false);
+updateSelectionBar(); updateActionButtons();
+});
+
+accFilter.addEventListener("click",(e)=>{
+if(e.target.tagName!=="BUTTON") return;
+accFilter.querySelectorAll("button").forEach(b=>b.classList.remove("active"));
+e.target.classList.add("active");
+accMode=e.target.getAttribute("data-acc");
+applySearch(q.value);
+});
+
+viewToggle.addEventListener("click",(e)=>{
+if(e.target.tagName!=="BUTTON") return;
+viewToggle.querySelectorAll("button").forEach(b=>b.classList.remove("active"));
+e.target.classList.add("active");
+viewMode=e.target.getAttribute("data-view");
+render();
+});
+
+printBtn.addEventListener("click",()=>{
+const chosen=filtered.filter(r=>{
+const id=r["Course ID"]||`${r["Provider Name"]}-${r["Course Title"]}`;
+return selected.has(id);
+});
+if(!chosen.length){ alert("No courses selected."); return; }
+const rows=chosen.map(r=>{
+const start=fmtDate(parseDate(r["Start Date (if scheduled)"]));
+const end=computeEndDate(r["Start Date (if scheduled)"],r["Duration (days)"]);
+const accredited=/^(y|yes)/i.test(norm(r["Accredited (Y/N)"]))?"Yes":"No";
+const costDisplay = formatCostUSDwithSAR(r["Cost Range (SAR)"]);
+return `<tr>
+<td>${escapeHtml(r["Course ID"]||"")}</td>
+<td><strong>${escapeHtml(r["Course Title"]||"")}</strong><br/><span style="color:#6b7280">${escapeHtml(r["Provider Name"]||"")}</span></td>
+<td>${escapeHtml(r["Course Type"]||"")}</td>
+<td>${escapeHtml(r["Primary Department"]||"")}</td>
+<td>${escapeHtml(r["Sub-Department"]||"")}</td>
+<td>${escapeHtml(r["Delivery Mode"]||"")}</td>
+<td>${escapeHtml(r["Region"]||"")}</td>
+<td>${escapeHtml(r["Language"]||"")}</td>
+<td>${escapeHtml(costDisplay)}</td>
+<td>${accredited}</td>
+<td>${start}</td>
+<td>${end}</td>
+<td>${escapeHtml(r["Rating (1-5)"]||"")}</td>
+</tr>`;
+}).join("");
+
+const printWin=window.open("","_blank");
+// استخدم <\/script> لتفادي ظهور الكود كنص
+printWin.document.write(`<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Selected Courses</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif; padding:18px}
+h2{margin:0 0 12px 0}
+table{width:100%; border-collapse:collapse; font-size:12px}
+th,td{border:1px solid #e5e7eb; padding:6px 8px; text-align:left; vertical-align:top}
+th{background:#f3f4f6}
+@media print { @page { size: A4; margin: 12mm } }
+</style></head>
+<body>
+<h2>Selected Courses</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th><th>Course & Provider</th><th>Type</th><th>Department</th><th>Category</th>
+<th>Mode</th><th>Region</th><th>Language</th><th>Cost</th><th>Accredited</th><th>Start</th><th>End</th><th>Rating</th>
+</tr>
+</thead>
+<tbody>${rows}</tbody>
+</table>
+<script>window.print();<\/script>
+</body></html>`);
+printWin.document.close();
+});
+
+function init(){ q.disabled=true; empty.style.display="block"; }
+init();
+</script>
+</body>
+</html>
